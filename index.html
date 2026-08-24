@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>carrot-launcher</title>
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('house-style-theme');
+    if (t === 'dark' || t === 'light') {
+      document.documentElement.setAttribute('data-theme', t);
+    }
+  } catch (e) { /* localStorage 不可: OS 設定にフォールバック */ }
+})();
+</script>
+<style>
+/* ================================================================
+   ハウススタイル 正本 CSS  (work/house/house.css)
+   ----------------------------------------------------------------
+   出所:
+     - kizuki: work/html/t1.html            … 配色（淡色・低コントラスト）の出所
+     - tanka : tanka_theory/work/theory.html … テーマ機構・チップ・ev-tag・
+               表ラッパーの機構の出所
+   設計仕様: briefs/brief-22-house.md の「設計仕様（確定済みの裁定）」に準拠。
+   途中、司令塔裁定によりモバイル目次（折り畳みバー）とデスクトップ目次
+   （スクロールスパイ＋アコーディオン）を kizuki t1.html の #toc 機構を
+   参考に追加している（詳細は各セクションのコメントを参照）。
+
+   このファイル単体で <link rel="stylesheet" href="house.css"> として
+   参照可能。KaTeX の @font-face・katex.min.css・KaTeX 本体 JS は
+   このファイルに含めない（文書ごとの埋め込みは prototype.html 側の責務）。
+   ================================================================ */
+
+/* ----------------------------------------------------------------
+   0. リセットの最小限
+   ---------------------------------------------------------------- */
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; background: var(--bg); }
+
+/* ----------------------------------------------------------------
+   1. 配色トークン
+   ----------------------------------------------------------------
+   種別色（def/ax/thm/note/ex）は RGB 三つ組を一つだけ定義し、ダーク/
+   ライト双方でこの同じ RGB を alpha 合成のまま使い回す。「同系色」を
+   テーマ間で保証するための設計であり、色相そのものは変えない。
+
+   ダーク側は kizuki (work/html/t1.html) の :root の現行値をほぼそのまま
+   採用（--bg:#16171a、env 背景 alpha 6~7%、種別文字色は kizuki の
+   --c-def 等の hex をそのまま踏襲）。
+
+   ライト側は新調。tanka (theory.html) のライト（--def-bg:#eef2f7 等の
+   不透明べた塗り）ほど塗らない。env 背景は同系色の alpha 5~8% 程度の
+   淡さに留め、べた塗り（不透明の単色背景）は使わない。
+   ---------------------------------------------------------------- */
+:root {
+  /* --- 種別色の RGB 基底（テーマ非依存） --- */
+  --def-rgb:  111, 149, 192;  /* 定義: 青（kizuki --c-def #6f95c0 と同じ RGB） */
+  --ax-rgb:   194, 162, 94;   /* 公理・公準・(tanka)前提の吸収先: 金（kizuki --c-ax #c2a25e） */
+  --thm-rgb:  116, 171, 138;  /* 定理・補題・系: 緑（kizuki --c-thm #74ab8a） */
+  --note-rgb: 143, 149, 159;  /* 注意・(tanka)予想の吸収先: 灰（kizuki --c-note #8f959f） */
+  --ex-rgb:   168, 148, 189;  /* 例: 紫（kizuki --c-ex #a894bd） */
+
+  /* --- ライト基調（新調。kizuki ダークと同じ低彩度感） --- */
+  --bg:        #f5f4f1;
+  --bg-raised: #ffffff;
+  --text:      #26282c;
+  --text-dim:  #6b6e74;
+  --rule:      #ddd9d2;
+  --link:      #3f6a94;
+  --zebra:     rgba(0, 0, 0, .025);      /* 表のゼブラ: 2~4%（tanka の弱さを踏襲） */
+  --shadow:    rgba(30, 28, 22, .16);
+
+  /* env / 見出しの文字色（ライトは可読性のため種別色をやや暗く落とす） */
+  --c-def:  #3f6a94;
+  --c-ax:   #8a6a2e;
+  --c-thm:  #3f7a5c;
+  --c-note: #5f6570;
+  --c-ex:   #7a5f92;
+
+  /* env 背景・枠線の alpha（ライト: 背景 5~8%、枠線はやや濃いめ） */
+  --env-bg-a:     .06;
+  --env-border-a: .38;
+
+  /* チップ・凡例スウォッチの alpha（env より少し濃く、小さい面積でも視認できる程度） */
+  --chip-bg-a:     .16;
+  --chip-border-a: .40;
+
+  /* ev-tag（tanka の実装をハウス標準としてそのまま採用。ライト値） */
+  --evtag-fg: #5a5142;
+  --evtag-bg: #efe9d8;
+}
+
+/* ダーク: OS 追随（明示的にライトを選んでいない場合） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #16171a;
+    --bg-raised: #1d1f24;
+    --text:      #d4d6da;
+    --text-dim:  #9a9da4;
+    --rule:      #33363d;
+    --link:      #6f95c0;
+    --zebra:     rgba(255, 255, 255, .035);
+    --shadow:    rgba(0, 0, 0, .45);
+
+    --c-def:  #6f95c0;
+    --c-ax:   #c2a25e;
+    --c-thm:  #74ab8a;
+    --c-note: #8f959f;
+    --c-ex:   #a894bd;
+
+    --env-bg-a:     .07;
+    --env-border-a: .42;
+
+    --chip-bg-a:     .20;
+    --chip-border-a: .48;
+
+    --evtag-fg: #e4cfa1;
+    --evtag-bg: #332a17;
+  }
+}
+/* ダーク: 手動トグルによる強制（OS 設定に関わらず適用。値は上と同一） */
+:root[data-theme="dark"] {
+  --bg:        #16171a;
+  --bg-raised: #1d1f24;
+  --text:      #d4d6da;
+  --text-dim:  #9a9da4;
+  --rule:      #33363d;
+  --link:      #6f95c0;
+  --zebra:     rgba(255, 255, 255, .035);
+  --shadow:    rgba(0, 0, 0, .45);
+
+  --c-def:  #6f95c0;
+  --c-ax:   #c2a25e;
+  --c-thm:  #74ab8a;
+  --c-note: #8f959f;
+  --c-ex:   #a894bd;
+
+  --env-bg-a:     .07;
+  --env-border-a: .42;
+
+  --chip-bg-a:     .20;
+  --chip-border-a: .48;
+
+  --evtag-fg: #e4cfa1;
+  --evtag-bg: #332a17;
+}
+
+/* ----------------------------------------------------------------
+   2. 本文タイポグラフィ（明朝系。kizuki と同じ並び）
+   ----------------------------------------------------------------
+   ゴシックは目次・タグ・表・チップなど UI 要素にのみ用いる（下記の
+   各コンポーネントで個別に指定する）。
+   ---------------------------------------------------------------- */
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "BIZ UDMincho", serif;
+  font-size: 16.5px;
+  line-height: 2.0;
+  text-align: justify;
+  /* KaTeX 描画完了まで非表示にし、ちらつきを防ぐ（math-html 方式）。
+     JS 側で finally ブロックにより visibility:visible を必ず戻す。 */
+  visibility: hidden;
+}
+noscript { display: block; }
+
+h1, h2, h3, h4 { line-height: 1.6; font-weight: 600; text-align: left; }
+p { margin: .9rem 0; }
+ul, ol { padding-left: 1.4rem; margin: .9rem 0; }
+li { margin: .45rem 0; }
+li > p { margin: .3rem 0; }
+strong { font-weight: 700; }
+em { font-style: italic; }
+a { color: var(--link); }
+hr { border: none; border-top: 1px solid var(--rule); margin: 3rem 0; }
+
+/* ----------------------------------------------------------------
+   3. 見出し: 最上位区分は「§n」表記（kizuki 式）。
+      番号部分は淡色にする（tanka の sec-no の手法）。
+   ---------------------------------------------------------------- */
+h1#doc-title {
+  font-size: 1.7rem;
+  margin: 0 0 1.5rem;
+  padding-bottom: .75rem;
+  border-bottom: 2px solid var(--text);
+  letter-spacing: .04em;
+}
+h2 {
+  font-size: 1.3rem;
+  margin: 4rem 0 1.3rem;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid var(--rule);
+  letter-spacing: .03em;
+  scroll-margin-top: 1rem;
+}
+h2 .sec-no { color: var(--text-dim); font-weight: 400; margin-right: .3em; }
+h3 {
+  font-size: 1.1rem;
+  margin: 2.6rem 0 1rem;
+  letter-spacing: .03em;
+  scroll-margin-top: 1rem;
+}
+
+/* ----------------------------------------------------------------
+   4. ページレイアウト: 二段組。左 270px 前後の sticky 目次 + 本文。
+      本文の最大幅 52rem。900px 以下は一段に畳む（tanka の機構を継承）。
+   ---------------------------------------------------------------- */
+.page {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 2.5rem;
+  /* 本文の最大幅 52rem を実際に使い切れるよう、目次 270px・gap・左右
+     padding ぶんを加えたコンテナ幅にする（tanka の 1180px 固定値を
+     そのまま使うと 52rem に 10px 足りず頭打ちになるため補正した）。 */
+  max-width: calc(270px + 2.5rem + 52rem + 3rem);
+  margin: 0 auto;
+  padding: 2rem 1.5rem 8rem;
+  align-items: start;
+}
+main.content { min-width: 0; max-width: 52rem; }
+
+/* ----------------------------------------------------------------
+   5. デスクトップ目次（901px 以上）
+   ----------------------------------------------------------------
+   tanka の sticky 目次 + チップの機構をベースに、kizuki t1.html の
+   #toc スクリプト（スクロールスパイ／アコーディオン）を移植する
+   （司令塔裁定。詳細: work/tools/build_prototype.py 内のスクリプト、
+   および参照元 work/html/t1.html の末尾 <script>）。
+   小節・チップは既定で折り畳み、現在スクロール位置の節だけが開く
+   （.toc-h2.open > .toc-sub）。全節常時展開はしない。
+   ---------------------------------------------------------------- */
+.toc {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+  padding: 0 .75rem 1rem 0;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  font-size: .8rem;
+  line-height: 1.6;
+  border-right: 1px solid var(--rule);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.toc-title { display: block; font-weight: 700; font-size: .92rem; color: var(--text-dim); letter-spacing: .05em; margin-bottom: .75rem; }
+
+/* ----------------------------------------------------------------
+   4b. テーマトグルボタン（依頼者裁定: 目次サイドバー内から
+      「標準的な位置 = ページ右上」へ移設）
+   ----------------------------------------------------------------
+   デスクトップ: 本文列（main.content）の右上に置き、position:sticky で
+   スクロール後も使えるようにする（.content-toolbar、900px 超のみ表示）。
+   モバイル（900px 以下）: 目次折り畳みバーの右端に同じボタンを置く
+   （下記セクション6 の .toc-mobile-bar 内ルール）。
+   ボタン自体のクラス .theme-toggle は配置に関わらず共通。挙動
+   （OS追随既定・クリック切替・localStorage記憶）も、この class を持つ
+   全ボタンに同じ JS ハンドラを付ける形で共通化している
+   （work/tools/build_prototype.py 側）。
+   ---------------------------------------------------------------- */
+.theme-toggle {
+  appearance: none;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: 999px;
+  width: 1.9em; height: 1.9em;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: .95rem; line-height: 1; padding: 0; flex: none;
+}
+.theme-toggle:hover, .theme-toggle:focus-visible { color: var(--text); border-color: var(--text-dim); }
+
+.content-toolbar {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 .8rem;
+  z-index: 25;
+}
+
+.toc-list, .toc-sub { list-style: none; margin: 0; padding: 0; }
+.toc-list > li { margin-bottom: .55rem; }
+.toc-list a { color: var(--text); text-decoration: none; font-weight: 600; }
+.toc-list a:hover { color: var(--link); text-decoration: underline; }
+.toc-secno { color: var(--text-dim); font-weight: 400; margin-right: .15em; }
+
+/* アコーディオン: 既定は閉。.toc-h2.open のときだけ小節・チップを見せる */
+.toc-sub { display: none; margin: .35rem 0 0 .9rem; padding-left: .6rem; border-left: 1px solid var(--rule); }
+.toc-h2.open > .toc-sub { display: block; }
+.toc-subsec a { font-weight: 400; color: var(--text-dim); font-size: .78rem; }
+.toc-h2 > a.current { color: var(--link); }
+
+.toc-blocks { margin-top: .3rem; line-height: 2; }
+.toc-block-chip {
+  display: inline-block;
+  font-size: .68rem;
+  padding: .05em .4em;
+  margin: 0 .15em .15em 0;
+  border-radius: 3px;
+  text-decoration: none;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.toc-chip-def  { background: rgba(var(--def-rgb),  var(--chip-bg-a)); color: var(--c-def);  border-color: rgba(var(--def-rgb),  var(--chip-border-a)); }
+.toc-chip-ax   { background: rgba(var(--ax-rgb),   var(--chip-bg-a)); color: var(--c-ax);   border-color: rgba(var(--ax-rgb),   var(--chip-border-a)); }
+.toc-chip-thm  { background: rgba(var(--thm-rgb),  var(--chip-bg-a)); color: var(--c-thm);  border-color: rgba(var(--thm-rgb),  var(--chip-border-a)); }
+.toc-chip-note { background: rgba(var(--note-rgb), var(--chip-bg-a)); color: var(--c-note); border-color: rgba(var(--note-rgb), var(--chip-border-a)); }
+.toc-chip-ex   { background: rgba(var(--ex-rgb),   var(--chip-bg-a)); color: var(--c-ex);   border-color: rgba(var(--ex-rgb),   var(--chip-border-a)); }
+
+/* スクロールスパイが付与するクラス */
+.toc a.active { color: var(--link); border-left-color: var(--link); }
+
+/* 凡例: 本文冒頭に常設せず、目次の最下部に小さく置く */
+.toc-legend {
+  margin-top: 1.1rem;
+  padding-top: .8rem;
+  border-top: 1px solid var(--rule);
+  display: flex; flex-wrap: wrap; gap: .5rem .8rem;
+  font-size: .68rem;
+  color: var(--text-dim);
+}
+.toc-legend-item { display: inline-flex; align-items: center; gap: .35em; }
+.toc-legend-swatch { width: .8em; height: .8em; border-radius: 3px; display: inline-block; border: 1px solid; }
+.toc-legend-swatch.sw-def  { background: rgba(var(--def-rgb),  var(--chip-bg-a)); border-color: rgba(var(--def-rgb),  var(--chip-border-a)); }
+.toc-legend-swatch.sw-ax   { background: rgba(var(--ax-rgb),   var(--chip-bg-a)); border-color: rgba(var(--ax-rgb),   var(--chip-border-a)); }
+.toc-legend-swatch.sw-thm  { background: rgba(var(--thm-rgb),  var(--chip-bg-a)); border-color: rgba(var(--thm-rgb),  var(--chip-border-a)); }
+.toc-legend-swatch.sw-note { background: rgba(var(--note-rgb), var(--chip-bg-a)); border-color: rgba(var(--note-rgb), var(--chip-border-a)); }
+.toc-legend-swatch.sw-ex   { background: rgba(var(--ex-rgb),   var(--chip-bg-a)); border-color: rgba(var(--ex-rgb),   var(--chip-border-a)); }
+
+/* デスクトップ幅ではモバイル用の折り畳みバーを表示しない */
+.toc-mobile-bar { display: none; }
+
+/* ----------------------------------------------------------------
+   6. モバイル目次（900px 以下）
+   ----------------------------------------------------------------
+   司令塔裁定: tanka 方式（冒頭に全量を静的展開）は可読性が著しく落ちる
+   ため不採用。kizuki 方式（目次ごと非表示）はナビゲーション喪失のため
+   不採用。代わりに、画面上部の細いバーを <details>/<summary> で折り
+   畳み、既定は閉・タップで展開する。チップは展開時にのみ表示する。
+   展開パネルは position:absolute のオーバーレイとし、本文より先に
+   全量が流れる形にはしない。パネル自体も内部スクロールを持つ。
+   JS 不要（details/summary のネイティブ開閉のみで動作）。
+   ---------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .page { display: block; padding: 0 0 5rem; }
+  main.content { max-width: none; padding: 0 1.2rem; }
+  .toc { display: none; } /* デスクトップ用 sticky 目次は隠す */
+  .content-toolbar { display: none; } /* デスクトップ右上のトグルは隠す。モバイルはバー内のものを使う */
+
+  .toc-mobile-bar {
+    display: flex;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--bg);
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 1.2rem;
+  }
+  /* details には position を付けない。.toc-mobile-panel の位置基準は
+     sticky である .toc-mobile-bar 自身に統一し、バーに同居する
+     テーマトグルの分だけ details が狭くなっても、パネルはバー全幅で
+     重なるようにする。 */
+  .toc-mobile-bar details { flex: 1 1 auto; min-width: 0; }
+  .toc-mobile-bar > .theme-toggle {
+    flex: none;
+    margin: 0 .8rem 0 0;   /* バーの右端寄せ。ボタン自体はバーの高さに収まるサイズのまま */
+  }
+  .toc-mobile-bar summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .7rem 1.2rem;
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+    font-size: .85rem; font-weight: 700;
+    color: var(--text-dim);
+  }
+  .toc-mobile-bar summary::-webkit-details-marker { display: none; }
+  .toc-mobile-bar summary::marker { content: ""; }
+  .toc-mobile-bar .chev { transition: transform .15s ease; }
+  .toc-mobile-bar details[open] .chev { transform: rotate(180deg); }
+  /* details の非開時の折り畳みはネイティブ挙動に任せず明示する
+     （レンダラ差異への保険。開いているときのみ表示する）。 */
+  .toc-mobile-bar details:not([open]) > .toc-mobile-panel { display: none; }
+
+  /* 展開パネル: オーバーレイ（本文の上に重ねる。押し下げない）＋内部スクロール */
+  .toc-mobile-panel {
+    position: absolute;
+    left: 0; right: 0; top: 100%;
+    max-height: 70vh;
+    overflow-y: auto;
+    background: var(--bg-raised);
+    border-bottom: 1px solid var(--rule);
+    box-shadow: 0 10px 24px var(--shadow);
+    padding: .5rem 1.2rem 1.2rem;
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+    font-size: .82rem;
+    line-height: 1.7;
+  }
+  /* モバイル版はアコーディオンを持たず、小節・チップを常に表示する
+     （パネル自体が展開時のみ現れるため、二重の折り畳みは不要）。 */
+  .toc-mobile-panel .toc-sub { display: block; }
+  .toc-mobile-panel .toc-list { list-style: none; margin: 0; padding: 0; }
+  .toc-mobile-panel .toc-list > li { margin-bottom: .6rem; }
+  .toc-mobile-panel a { color: var(--text); text-decoration: none; }
+  .toc-mobile-panel a:hover { color: var(--link); }
+}
+
+/* ----------------------------------------------------------------
+   7. 環境ブロック（定義・公理・定理・注意・例）
+   ----------------------------------------------------------------
+   kizuki の淡背景＋細枠＋角丸を基本に、左ボーダー 4px、
+   scroll-margin-top、見出しは明朝のまま種別色でセルフリンクアンカー
+   （hover で下線）。例ブロックの破線（tanka の blk-example）は使わない。
+   クラスは def / ax / thm / note / ex の5種のみ。tanka の premise は
+   env-ax、conj（予想）は env-note として本文側で分類する（CSS側の
+   マッピングではなく、著者側のクラス選択で吸収する）。
+   ---------------------------------------------------------------- */
+.env {
+  margin: 1.8rem 0;
+  padding: 1rem 1.3rem;
+  border: 1px solid;
+  border-left-width: 4px;
+  border-radius: 6px;
+  scroll-margin-top: 2rem;
+}
+.env > h4:first-child {
+  margin: 0 0 .7rem;
+  font-weight: 600;
+  /* 明朝のまま（本文の font-family を継承。ゴシック化しない） */
+}
+.env > h4:first-child a.env-anchor { text-decoration: none; color: inherit; }
+.env > h4:first-child a.env-anchor:hover { text-decoration: underline; }
+.env > p:last-child,
+.env > ul:last-child,
+.env > .table-wrap:last-child { margin-bottom: .1rem; }
+
+.env-def  { border-color: rgba(var(--def-rgb),  var(--env-border-a)); background: rgba(var(--def-rgb),  var(--env-bg-a)); }
+.env-def  > h4:first-child { color: var(--c-def); }
+.env-ax   { border-color: rgba(var(--ax-rgb),   var(--env-border-a)); background: rgba(var(--ax-rgb),   var(--env-bg-a)); }
+.env-ax   > h4:first-child { color: var(--c-ax); }
+.env-thm  { border-color: rgba(var(--thm-rgb),  var(--env-border-a)); background: rgba(var(--thm-rgb),  var(--env-bg-a)); }
+.env-thm  > h4:first-child { color: var(--c-thm); }
+.env-note { border-color: rgba(var(--note-rgb), var(--env-border-a)); background: rgba(var(--note-rgb), var(--env-bg-a)); }
+.env-note > h4:first-child { color: var(--c-note); }
+.env-ex   { border-color: rgba(var(--ex-rgb),   var(--env-border-a)); background: rgba(var(--ex-rgb),   var(--env-bg-a)); }
+.env-ex   > h4:first-child { color: var(--c-ex); }
+
+/* ----------------------------------------------------------------
+   8. 証拠水準タグ（ev-tag）
+   ----------------------------------------------------------------
+   tanka の ev-tag をハウス標準としてそのまま採用。ゴシック小型バッジ。
+   ダーク/ライト両対応の淡い塗り（べた塗りではあるが低彩度の淡色）。
+   ---------------------------------------------------------------- */
+.ev-tag {
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  font-size: .82em;
+  font-weight: 600;
+  color: var(--evtag-fg);
+  background: var(--evtag-bg);
+  border-radius: 3px;
+  padding: .05em .35em;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------
+   9. 表（今回の重点修正）
+   ----------------------------------------------------------------
+   .table-wrap で overflow-x:auto に包み、table は width:auto ／
+   min-width:100% として列幅を内容に従わせる（table-layout:fixed は
+   使わない）。th は white-space:nowrap。
+
+   セル全体を nowrap にする案は司令塔の実機確認で副作用が判明したため
+   不採用: 種別表の散文セル（「二内容をそれぞれの担いフレームで…」等）
+   まで折り返さなくなり、長い散文列が丸ごと横スクロールの先に隠れて
+   可読性がかえって落ちた。代わりに、圧殺対策が要る「ラベル列」＝
+   第1列に絞って td:first-child のみ nowrap にし、それ以外の td は
+   normal（折り返し可）に戻した。これにより「種」列は1行のまま、
+   第2項のような散文・数式混在の列は折り返され、表は概ねラッパー幅に
+   収まる（収まりきらない分だけ横スクロール）。
+   第1列自体が長文になる表（本ハウススタイルの他の表で、先頭列が
+   ラベルでなく散文になるケース）向けの逃げ道として、行に
+   class="wrap-first" を付けると第1列も折り返しに戻る
+   （tr.wrap-first td:first-child）。
+   ゼブラは 2~4% の弱さ（tanka を踏襲）。表内はゴシック可。
+   ---------------------------------------------------------------- */
+.table-wrap {
+  overflow-x: auto;
+  margin: 1.4rem 0;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+table {
+  border-collapse: collapse;
+  width: auto;       /* 重点修正: 100% ではなく auto にし、列幅は内容に従う */
+  min-width: 100%;    /* ラッパー幅より狭くはしない（余白を作らない） */
+  font-size: .9em;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+}
+th, td {
+  border: 1px solid var(--rule);
+  padding: .5em .7em;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: rgba(var(--note-rgb), .12);
+  font-weight: 700;
+  white-space: nowrap;   /* 見出しセルは折り返さない */
+}
+td {
+  white-space: normal;    /* データセルは既定で折り返し可（散文・数式混在列のため） */
+}
+td:first-child {
+  /* 重点修正: 第1列は「種」のような短いラベル列を想定し、折り返さない。
+     ここだけ nowrap にすれば圧殺対策として十分で、他の列を巻き込む
+     必要はない（司令塔確認済み）。 */
+  white-space: nowrap;
+}
+/* 第1列がラベルでなく長文になる表のための上書き。行 <tr> に
+   class="wrap-first" を付けると、その行の第1列だけ折り返しに戻す。 */
+tr.wrap-first td:first-child {
+  white-space: normal;
+}
+tr:nth-child(even) td { background: var(--zebra); }
+
+/* ----------------------------------------------------------------
+   10. KaTeX まわりの最小限のレイアウト調整
+   ----------------------------------------------------------------
+   @font-face・katex.min.css 本体は本ファイルに含まない
+   （prototype.html に個別埋め込み）。ここでは文書側の見た目のための
+   微調整のみを持つ。
+   ---------------------------------------------------------------- */
+.katex { font-size: 1.06em; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: .3rem 0; margin: 1.1em 0; }
+.toc .katex { font-size: .94em; }
+
+/* ----------------------------------------------------------------
+   11. サイト内ナビ（複数文書運用のための追加。brief-23-w2 実施時に
+      必須の微修正として追加。「ホーム／同プロジェクトの他文書」を
+      本文冒頭に小さく置くための行。ゴシック・淡色、本文の装飾とは
+      分離する。他の節の色トークン・レイアウトを変更しない。
+   ---------------------------------------------------------------- */
+.site-nav {
+  margin: 0 0 1.6rem;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  font-size: .8rem;
+  color: var(--text-dim);
+}
+.site-nav a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--rule); }
+.site-nav a:hover { color: var(--text); border-bottom-color: var(--text-dim); }
+.site-nav .site-nav-sep { margin: 0 .6em; color: var(--rule); }
+
+</style>
+<style>
+
+.cover-page { max-width: 46rem; margin: 0 auto; padding: 2rem 1.5rem 6rem; }
+.cover-page .content-toolbar { display: flex; justify-content: flex-end; margin-bottom: .5rem; }
+.cover-page h1#doc-title { margin-top: 1rem; }
+.cover-page .lede { color: var(--text-dim); font-size: 1.02rem; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.4rem; margin: 2.4rem 0; }
+.theory-card { display: block; padding: 1.4rem 1.5rem; border: 1px solid var(--rule); border-radius: 8px;
+  background: var(--bg-raised); text-decoration: none; color: inherit;
+  transition: border-color .15s ease, box-shadow .15s ease; }
+.theory-card:hover { border-color: var(--link); box-shadow: 0 4px 16px var(--shadow); }
+.theory-card h2 { margin: 0 0 .6rem; font-size: 1.15rem; border: none; padding: 0; }
+.theory-card p { margin: 0; color: var(--text-dim); font-size: .92rem; line-height: 1.75; }
+.book-list { padding-left: 1.2rem; }
+.book-list li { margin: .8rem 0; }
+.site-footer { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--rule);
+  font-family: "Noto Sans JP","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
+  font-size: .8rem; color: var(--text-dim); }
+.site-footer a { color: var(--text-dim); }
+
+</style>
+<noscript><style>body{visibility:visible;}</style></noscript>
+</head>
+<body>
+<div class="cover-page"><div class="content-toolbar"><button type="button" class="theme-toggle" aria-label="ダークモードとライトモードを切り替え" title="ダークモードとライトモードを切り替え"><span aria-hidden="true">&#9680;</span></button></div><h1 id="doc-title">carrot-launcher</h1><p class="lede">形式理論の個人サイト。ボケ受容の快の理論群と、短歌の律・伝達の理論を公開する。</p><div class="card-grid"><a class="theory-card" href="kizuki/index.html"><h2>気づきの快の理論群</h2><p>ボケ受容における快の発生と強度を、論理学・認識論理・情報理論の上に形式的に記述する三部の理論群（T1 気づきの快の形式理論・T2 大喜利の語用論・T3 面白さの測定モデル）。</p></a><a class="theory-card" href="tanka/theory.html"><h2>短歌の多重分節理論</h2><p>短歌の律・句切れ・伝達を多重分節として形式化し、コーパス実証を伴う理論。一本のモーラ列に複数の分節構造を重ね書きする装置として短歌を捉え、限界復元原理のもとに律・意味・評価の規則性を統一的に説明する。</p></a></div><footer class="site-footer"><p>License: <a href="LICENSE.md">CC BY 4.0</a> ｜ &#169; 2026 carrot-launcher ｜ 初版公開: 2026-08-24</p></footer></div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.body.style.visibility = "visible";
+});
+
+document.addEventListener("DOMContentLoaded", function () {
+  var btns = document.querySelectorAll(".theme-toggle");
+  if (!btns.length) return;
+  function toggleTheme() {
+    var root = document.documentElement;
+    var current = root.getAttribute("data-theme");
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var effectiveDark = current ? current === "dark" : prefersDark;
+    var next = effectiveDark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("house-style-theme", next);
+    } catch (e) { /* localStorage 不可: この表示回だけ適用 */ }
+  }
+  Array.prototype.forEach.call(btns, function (btn) {
+    btn.addEventListener("click", toggleTheme);
+  });
+});
+</script>
+</body>
+</html>

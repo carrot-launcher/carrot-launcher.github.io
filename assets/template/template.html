@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{PAGE_TITLE}}</title>
+<!-- テーマ事前読み込み（ダーク/ライトのちらつき防止。build_prototype.py の
+     theme_preload_script と同一。手を加える必要はない） -->
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('house-style-theme');
+    if (t === 'dark' || t === 'light') {
+      document.documentElement.setAttribute('data-theme', t);
+    }
+  } catch (e) { /* localStorage 不可: OS 設定にフォールバック */ }
+})();
+</script>
+<style>
+/* ここに house.css（本ディレクトリの house.css）の内容をそのまま貼り込む。
+   house.css は正本（work/house/house.css）からのコピーであり、独自の
+   改変はしない。複数文書運用で必須の微修正が生じた場合のみ、正本側を
+   直し、diff を申し送りに書いてからここへも反映する。 */
+</style>
+<!-- 文書が数式(TeX)を使う場合のみ、ここに KaTeX 一式を貼る。出所は
+     work/tools/_katex_bundle.css / _katex.min.js / _autorender.min.js。
+     使わない場合はこのコメントごと省略してよい（math-html 方式:
+     実際に使う資産だけを埋め込む）。
+     <style> ... @font-face を含む katex.min.css ... </style>
+-->
+<noscript><style>body{visibility:visible;}</style></noscript>
+</head>
+<body>
+<div class="page">
+
+  <!-- モバイル折り畳み目次バー（900px以下）。build_site.py の
+       render_mobile_toc() が自動生成する。手で書く場合は
+       work/house/prototype.html の .toc-mobile-bar 部分を参照。 -->
+  <div class="toc-mobile-bar">
+    <details id="toc-mobile">
+      <summary>目次 <span class="chev" aria-hidden="true">&#9662;</span></summary>
+      <div class="toc-mobile-panel">
+        <!-- toc-list ... -->
+      </div>
+    </details>
+    <button type="button" class="theme-toggle" aria-label="ダークモードとライトモードを切り替え" title="ダークモードとライトモードを切り替え"><span aria-hidden="true">&#9680;</span></button>
+  </div>
+
+  <!-- デスクトップ sticky 目次（901px以上）。同じく build_site.py が生成。 -->
+  <nav class="toc" id="toc" aria-label="目次">
+    <span class="toc-title">目次</span>
+    <!-- toc-list ... -->
+  </nav>
+
+  <main class="content">
+    <div class="content-toolbar">
+      <button type="button" class="theme-toggle" aria-label="ダークモードとライトモードを切り替え" title="ダークモードとライトモードを切り替え"><span aria-hidden="true">&#9680;</span></button>
+    </div>
+    <p class="site-nav"><a href="../index.html">ホーム</a></p>
+    <h1 id="doc-title">{{DOC_TITLE}}</h1>
+
+    <!-- ▼▼▼ 本文差し込み位置（BODY CONTENT INSERTION POINT） ▼▼▼
+         入力 md をフェンス div 記法（::: {.def title="..."} ... :::。
+         クラスは def/ax/thm/note/ex）で書き、対応するビルダーに通した
+         出力 HTML をここへ差し込む。 -->
+
+    <!-- ▲▲▲ 本文差し込み位置ここまで ▲▲▲ -->
+
+  </main>
+</div>
+<!-- KaTeX を使う場合: katex.min.js / auto-render.min.js の <script> と、
+     renderMathInElement 呼び出し + テーマトグル + スクロールスパイの
+     スクリプトをここに置く（work/tools/build_site.py の
+     RENDER_SCRIPT_MATH を参照）。使わない場合は RENDER_SCRIPT_LIGHT 相当
+     （テーマトグルと visibility 復帰のみ）で足りる。 -->
+</body>
+</html>
